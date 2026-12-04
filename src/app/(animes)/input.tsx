@@ -337,7 +337,7 @@ export default function AnimesInput() {
           <DynamicSeasonInput
             ref={dynamicInputRef}
             labelPrefix={t('input_anime.season')}
-            onChange={setDynamicSeasonsData}
+            onValueChange={setDynamicSeasonsData}
             style={{
               backgroundColor: colors.background_primary,
             }}
