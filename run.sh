@@ -32,15 +32,6 @@ repair_project() {
 	echo "🔧 Reparando projeto (limpeza + reinstalação + alinhamento Expo)..."
 	echo "Node atual: $(node -v 2>/dev/null || echo 'não encontrado') | npm atual: $(npm -v 2>/dev/null || echo 'não encontrado')"
 	echo ""
-	echo -n "Apagar node_modules e package-lock.json antes de reinstalar? [S/n]: "
-	read -r clean_ans
-
-	if [[ ! "${clean_ans,,}" =~ ^(n|nao|não)$ ]]; then
-		rm -rf node_modules package-lock.json yarn.lock
-		echo "Árvore antiga removida."
-	fi
-
-	echo ""
 	echo "1/3 Instalando dependências (npm install --legacy-peer-deps)..."
 	if ! npm install --legacy-peer-deps; then
 		echo "❌ Falha no npm install. Verifique a versão do Node.js (ex.: Node 22 LTS)."

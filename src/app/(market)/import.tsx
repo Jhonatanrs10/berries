@@ -7,7 +7,7 @@ import { useFocusEffect } from 'expo-router';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
-import * as Clipboard from 'expo-clipboard'; // <- Importe o expo-clipboard aqui
+import * as Clipboard from 'expo-clipboard';
 import Colors from '../../constants/Colors';
 import { useColorScheme } from '../../components/useColorScheme';
 import ButtonTT from "../../components/Jhonatanrs/ButtonTT";
@@ -16,7 +16,32 @@ type HistoryItem = {
   product: string;
   unitValue: number;
   quantity: number;
+  date?: string;
+  market?: string;
 };
+
+const TEST_PRODUCTS = [
+  'Arroz 5kg',
+  'Feijao Carioca 1kg',
+  'Macarrao Espaguete',
+  'Oleo de Soja',
+  'Acucar Cristal 2kg',
+  'Cafe Torrado e Moido',
+  'Leite Integral 1L',
+  'Pao de Forma',
+  'Manteiga 200g',
+  'Queijo Mussarela',
+  'Presunto Fatiado',
+  'Peito de Frango 1kg',
+  'Carne Moida 1kg',
+  'Ovos Duzia',
+  'Detergente Liquido',
+  'Sabao em Po 1kg',
+  'Agua Sanitaria 2L',
+  'Papel Higienico',
+  'Creme Dental',
+  'Sabonete',
+];
 
 export default function ProductsScreen() {
   const { t } = useTranslation();
@@ -41,6 +66,25 @@ export default function ProductsScreen() {
     }, [])
   );
 
+  const importTestProducts = async () => {
+    if (!__DEV__) return;
+
+    try {
+      const saved = await AsyncStorage.getItem('products');
+      const current: string[] = saved ? JSON.parse(saved) : [];
+      const updated = [...new Set([...current, ...TEST_PRODUCTS])];
+
+      await saveProducts(updated);
+      Alert.alert(
+        t('return.success'),
+        `${TEST_PRODUCTS.length} produtos de teste adicionados.`
+      );
+    } catch (error) {
+      console.error('Erro ao importar produtos de teste:', error);
+      Alert.alert(t('return.error'), t('return.error_import_format'));
+    }
+  };
+
   const clearProducts = async () => {
     Alert.alert(
       t('button.clean'),
@@ -51,7 +95,7 @@ export default function ProductsScreen() {
           text: t('button.clean'),
           style: "destructive",
           onPress: async () => {
-            await AsyncStorage.removeItem('products');
+            await AsyncStorage.multiRemove(['products', 'markets', 'lastMarket', 'history']);
             setProducts([]);
           }
         }
@@ -127,8 +171,14 @@ export default function ProductsScreen() {
     );
   };
 
-  // Função auxiliar para gerar o texto formatado do histórico
- const getFormattedHistoryContent = async (): Promise<string | null> => {
+  const formatNumberBR = (num: number): string =>
+    num.toLocaleString('pt-BR', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+  // Conteúdo legível para copiar na área de transferência (toque curto)
+  const getFormattedHistoryContent = async (): Promise<string | null> => {
     const stored = await AsyncStorage.getItem('history');
     const history: HistoryItem[] = stored ? JSON.parse(stored) : [];
 
@@ -143,7 +193,10 @@ export default function ProductsScreen() {
       const totalItem = item.unitValue * item.quantity;
       totalGeral += totalItem;
 
-      return `${item.product} ${item.quantity}x ${item.unitValue.toLocaleString('pt-BR', {
+      const metaParts = [item.date, item.market].filter(Boolean);
+      const metaPrefix = metaParts.length > 0 ? `[${metaParts.join(' - ')}] ` : '';
+
+      return `${metaPrefix}${item.product} ${item.quantity}x ${item.unitValue.toLocaleString('pt-BR', {
         style: 'currency',
         currency: 'BRL',
       })} (${totalItem.toLocaleString('pt-BR', {
@@ -157,14 +210,42 @@ export default function ProductsScreen() {
       currency: 'BRL',
     });
 
-    // Junta as linhas dos produtos e adiciona o Total no final
     return `${linhas.join('\n')}\n\nTotal: ${totalFormatado}`;
   };
 
-  
+  // Conteúdo separado por ponto e vírgula (;) para importar/colar em planilhas (longPress)
+  const getSpreadsheetHistoryContent = async (): Promise<string | null> => {
+    const stored = await AsyncStorage.getItem('history');
+    const history: HistoryItem[] = stored ? JSON.parse(stored) : [];
+
+    if (history.length === 0) {
+      Alert.alert(t('return.warning'), t('return.none'));
+      return null;
+    }
+
+    const header = 'Data;Local;Produto;Quantidade;Valor Unitario;Total';
+    const linhas = history.map((item) => {
+      const totalItem = item.unitValue * item.quantity;
+      const safeDate = (item.date || '').replace(/;/g, ',').trim();
+      const safeMarket = (item.market || '').replace(/;/g, ',').trim();
+      const safeProduct = (item.product || '').replace(/;/g, ',').trim();
+
+      return [
+        safeDate,
+        safeMarket,
+        safeProduct,
+        item.quantity,
+        formatNumberBR(item.unitValue),
+        formatNumberBR(totalItem),
+      ].join(';');
+    });
+
+    return [header, ...linhas].join('\n');
+  };
+
   const exportMarketHistory = async () => {
     try {
-      const content = await getFormattedHistoryContent();
+      const content = await getSpreadsheetHistoryContent();
       if (!content) return;
 
       const fileUri = FileSystem.documentDirectory + 'history.txt';
@@ -179,7 +260,6 @@ export default function ProductsScreen() {
     }
   };
 
-  // Nova função para copiar o histórico para a área de transferência
   const copyMarketHistoryToClipboard = async () => {
     try {
       const content = await getFormattedHistoryContent();
@@ -215,7 +295,7 @@ export default function ProductsScreen() {
         <View style={styles.rowButtons}>
           <Pressable
             onLongPress={exportMarketHistory}
-            onPress={copyMarketHistoryToClipboard} // <- Adicionado o evento de toque longo aqui
+            onPress={copyMarketHistoryToClipboard}
             style={[styles.button, styles.halfButton, { backgroundColor: colors.success }]}
           >
             <Text style={styles.buttonText}>{t('return.export_history')}</Text>
@@ -231,7 +311,16 @@ export default function ProductsScreen() {
       </View>
 
       <View style={styles.footer}>
-      <ButtonTT
+        {__DEV__ && (
+          <Pressable
+            onPress={importTestProducts}
+            style={[styles.button, styles.devButton, { backgroundColor: colors.info }]}
+          >
+            <Text style={styles.buttonText}>DEV: Importar Teste ({TEST_PRODUCTS.length})</Text>
+          </Pressable>
+        )}
+
+        <ButtonTT
           title={t("button.clear_database")}
           onLongPress={clearProducts}
           color={colors.danger}
@@ -258,12 +347,11 @@ const styles = StyleSheet.create({
   button: {
     paddingVertical: 10,
     paddingHorizontal: 10,
-    marginHorizontal:5,
-    borderRadius: 8, // Ajustado para ser um pouco mais arredondado
+    marginHorizontal: 5,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
     minWidth: 50,
-    // Sombras / Elevação (simulando botão padrão)
     ...Platform.select({
       ios: {
         shadowColor: '#000',
@@ -275,6 +363,9 @@ const styles = StyleSheet.create({
         elevation: 4,
       },
     }),
+  },
+  devButton: {
+    marginBottom: 10,
   },
   halfButton: {
     flex: 1,

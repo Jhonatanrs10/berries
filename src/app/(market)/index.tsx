@@ -12,6 +12,8 @@ type HistoryItem = {
   product: string;
   unitValue: number;
   quantity: number;
+  date?: string;
+  market?: string;
 };
 
 export default function MarketHistoryScreen() {
@@ -32,23 +34,29 @@ export default function MarketHistoryScreen() {
     }
   };
 
-  const editItem = (itemToEdit: HistoryItem) => {
-    // Busca o índice real dentro do array original
-    const realIndex = history.findIndex(
+  const findRealIndex = (target: HistoryItem) =>
+    history.findIndex(
       (item) =>
-        item.product === itemToEdit.product &&
-        item.unitValue === itemToEdit.unitValue &&
-        item.quantity === itemToEdit.quantity
+        item.product === target.product &&
+        item.unitValue === target.unitValue &&
+        item.quantity === target.quantity &&
+        (item.date || '') === (target.date || '') &&
+        (item.market || '') === (target.market || '')
     );
+
+  const editItem = (itemToEdit: HistoryItem) => {
+    const realIndex = findRealIndex(itemToEdit);
 
     if (realIndex !== -1) {
       router.push({
-        pathname: '/input', // Ajuste a rota para a sua tela de input se o caminho for diferente
+        pathname: '/input',
         params: {
           index: realIndex.toString(),
           product: itemToEdit.product,
           unitValue: itemToEdit.unitValue.toString(),
           quantity: itemToEdit.quantity.toString(),
+          date: itemToEdit.date || '',
+          market: itemToEdit.market || '',
         },
       });
     }
@@ -64,12 +72,7 @@ export default function MarketHistoryScreen() {
           text: t('button.delete'),
           style: 'destructive',
           onPress: async () => {
-            const realIndex = history.findIndex(
-              (item) =>
-                item.product === itemToDelete.product &&
-                item.unitValue === itemToDelete.unitValue &&
-                item.quantity === itemToDelete.quantity
-            );
+            const realIndex = findRealIndex(itemToDelete);
 
             if (realIndex !== -1) {
               const newHistory = [...history];
@@ -90,9 +93,14 @@ export default function MarketHistoryScreen() {
   );
 
   const historyReversed = [...history].reverse();
-  const historyFiltrado = historyReversed.filter((item) =>
-    item.product.toLowerCase().includes(busca.toLowerCase())
-  );
+  const historyFiltrado = historyReversed.filter((item) => {
+    const termo = busca.toLowerCase();
+    return (
+      item.product.toLowerCase().includes(termo) ||
+      (item.market && item.market.toLowerCase().includes(termo)) ||
+      (item.date && item.date.toLowerCase().includes(termo))
+    );
+  });
 
   const renderItem = ({ item }: { item: HistoryItem }) => {
     const totalItem = item.unitValue * item.quantity;
@@ -118,6 +126,11 @@ export default function MarketHistoryScreen() {
             <Text style={[styles.transacaoDescricao, { color: colors.text_primary }]}>
               {item.product}
             </Text>
+            {(item.market || item.date) ? (
+              <Text style={[styles.transacaoMeta, { color: colors.text_primary }]}>
+                {[item.market, item.date].filter(Boolean).join(' • ')}
+              </Text>
+            ) : null}
           </View>
           <Text
             style={[
@@ -145,6 +158,17 @@ export default function MarketHistoryScreen() {
             { borderTopColor: colors.border, backgroundColor: colors.background_secondary }
           ]}
         >
+          {item.date ? (
+            <View style={[styles.detalheItem, { backgroundColor: colors.background_secondary }]}>
+              <Text style={[styles.detalheLabel, { color: colors.text_primary }]}>
+                {t('item_finance.date')}:
+              </Text>
+              <Text style={[styles.detalheValor, { color: colors.text_primary }]}>
+                {item.date}
+              </Text>
+            </View>
+          ) : null}
+
           <View style={[styles.detalheItem, { backgroundColor: colors.background_secondary }]}>
             <Text style={[styles.detalheLabel, { color: colors.text_primary }]}>
               {t('item_market.quantity')}:
@@ -174,7 +198,7 @@ export default function MarketHistoryScreen() {
           ]}
         >
           <ButtonTT
-            title={t('button.edit') || "Editar"}
+            title={t('button.edit')}
             onPress={() => editItem(item)}
             color="button_primary"
             buttonStyle={{ marginRight: 10 }}
@@ -279,6 +303,10 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: 'bold',
     marginBottom: 4,
+  },
+  transacaoMeta: {
+    fontSize: 13,
+    opacity: 0.75,
   },
   transacaoValor: {
     fontSize: 18,

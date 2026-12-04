@@ -32,6 +32,7 @@
     "sunday_ab": "Sun"
   },
   "button": {
+    "use_market": "+ Add \"{{name}}\" ?",
     "save": "Save",
     "save_edit": "Save Changes",
     "delete": "Delete",
@@ -70,6 +71,7 @@
     "value": "Value"
   },
   "return": {
+    "no_markets_found": "No places saved yet.",
     "success": "Success",
     "none": "None",
     "invalid_format": "Invalid format",
@@ -187,7 +189,8 @@
     "product": "Product",
     "total": "Total",
     "manage_products": "Manage Products",
-    "search_title": "Search or Add"
+    "search_title": "Search or Add",
+    "market_placeholder": "Place?"
   },
   "anime_tab": {
     "index": "Animes",
@@ -205,6 +208,7 @@
     "import": "Products"
   },
   "placeholder": {
+    "search_or_add_market": "Search or Add", 
     "search_animes": "Search for animes...",
     "search_transactions": "Search for transactions...",
     "search_products": "Search for products...",

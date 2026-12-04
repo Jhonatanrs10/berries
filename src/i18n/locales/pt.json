@@ -32,6 +32,7 @@
     "sunday_ab": "Dom"
   },
   "button": {
+    "use_market": "+ Adicionar \"{{name}}\" ?",
     "save": "Salvar",
     "save_edit": "Salvar Alterações",
     "delete": "Excluir",
@@ -70,6 +71,7 @@
     "value": "Valor"
   },
   "return": {
+    "no_markets_found": "Nenhum local salvo ainda.",
     "success": "Sucesso",
     "none": "Nenhum",
     "invalid_format": "Formato inválido",
@@ -187,7 +189,8 @@
     "product": "Produto",
     "total": "Total",
     "manage_products": "Gerenciar Produtos",
-    "search_title": "Pesquisar ou Adicionar"
+    "search_title": "Pesquisar ou Adicionar",
+    "market_placeholder": "Local?"
   },
   "anime_tab": {
     "index": "Animes",
@@ -205,6 +208,7 @@
     "import": "Produtos"
   },
   "placeholder": {
+    "search_or_add_market": "Buscar ou Adicionar",
     "search_animes": "Pesquisar animes...",
     "search_transactions": "Pesquisar transações...",
     "search_products": "Pesquisar produtos...",
