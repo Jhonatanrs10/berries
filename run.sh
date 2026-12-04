@@ -13,6 +13,19 @@ clear_screen() {
 	printf "\033[2J\033[H"
 }
 
+sanitize_package_json() {
+	if [ -f "package.json" ] && grep -q '"undefined"' package.json; then
+		echo "🧹 Removendo entrada inválida '\"undefined\"' do package.json..."
+		node -e '
+			const fs = require("fs");
+			const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+			if (pkg.dependencies) delete pkg.dependencies.undefined;
+			if (pkg.devDependencies) delete pkg.devDependencies.undefined;
+			fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+		'
+	fi
+}
+
 run_project() {
 	echo ""
 	echo "Iniciando servidor Metro (Expo)..."
@@ -42,12 +55,15 @@ setup_and_repair() {
 		hash -r
 	fi
 
+	sanitize_package_json
+
 	echo ""
-	echo -n "Limpar node_modules, package-lock.json e yarn.lock antes de reinstalar? [s/N]: "
+	echo -n "Limpar node_modules, package-lock.json, yarn.lock e cache do npm? [s/N]: "
 	read -r clean_ans
 	if [[ "${clean_ans,,}" =~ ^(s|sim|y|yes)$ ]]; then
 		rm -rf node_modules package-lock.json yarn.lock
-		echo "Arquivos antigos removidos."
+		npm cache clean --force
+		echo "Arquivos antigos e cache removidos."
 	fi
 
 	echo ""
@@ -60,7 +76,7 @@ setup_and_repair() {
 
 	echo ""
 	echo "2/3 Alinhando dependências com o Expo..."
-	if ! npx expo install --fix -- --legacy-peer-deps; then
+	if ! NPM_CONFIG_LEGACY_PEER_DEPS=true npx expo install --fix; then
 		echo "❌ Falha no npx expo install --fix."
 		pause
 		return 1
@@ -76,11 +92,15 @@ setup_and_repair() {
 update_sdk() {
 	echo ""
 	echo -e "Atualizando para Expo SDK $sdk_version (Node: $(node -v 2>/dev/null || echo '?'))\nhttps://wiki.archlinux.org/title/Node.js"
+
+	sanitize_package_json
+
 	echo -n "Limpar node_modules e lockfiles antes de atualizar? [S/n]: "
 	read -r clean_sdk
 
 	if [[ ! "${clean_sdk,,}" =~ ^(n|nao|não)$ ]]; then
 		rm -rf node_modules package-lock.json yarn.lock
+		npm cache clean --force
 	fi
 
 	if ! npm install --legacy-peer-deps; then
@@ -89,8 +109,8 @@ update_sdk() {
 		return 1
 	fi
 
-	npx expo install "expo@^$sdk_version" "expo-router@^$sdk_version" -- --legacy-peer-deps
-	npx expo install --fix -- --legacy-peer-deps
+	NPM_CONFIG_LEGACY_PEER_DEPS=true npx expo install "expo@^$sdk_version" "expo-router@^$sdk_version"
+	NPM_CONFIG_LEGACY_PEER_DEPS=true npx expo install --fix
 	npx expo config
 	npx expo-doctor
 	pause
