@@ -609,7 +609,7 @@ export default function App() {
           value={selectedDate}
           mode="date"
           display="default"
-          onValueChange={handleDateChange}
+          onChange={handleDateChange}
         />
       )}
 
