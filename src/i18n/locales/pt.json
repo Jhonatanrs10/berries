@@ -45,6 +45,8 @@
     "edit": "Editar",
     "import": "Importar",
     "export": "Exportar",
+    "import_list": "Importar Lista",
+    "export_list": "Exportar Lista",
     "clear_database": "Limpar Banco de Dados",
     "import_test": "Importar Teste de Banco",
     "del_success": "Sucesso",
@@ -115,6 +117,8 @@
     "import_completed": "Importação Concluída",
     "imported": "Importado",
     "failed": "Falhou",
+    "items_imported": "{{count}} item(ns) importado(s).",
+    "items_skipped": "({{count}} ignorado(s))",
     "import_test": "Importação de Dados de Teste Concluída",
     "clear_database": "Limpar Banco de Dados",
     "clear_anime_database_sure": "Tem certeza de que deseja limpar todo o banco de dados de animes? Esta ação não pode ser desfeita.",
@@ -150,7 +154,7 @@
     "remove_item": "Remover Item",
     "remove_item_msg": "Deseja excluir este produto?",
     "export_history": "Exportar Histórico",
-    "clear_history": "Limpar Histórico",
+    "clear_history": "Limpar Lista",
     "clear_history_msg": "Deseja excluir todos os itens da lista?",
     "warning_clean_database": "Deseja apagar os dados do banco de dados?",
     "clipboard": "Copiado para a área de transferência!",
@@ -292,14 +296,14 @@
   "task": {
     "tasks": "Tarefas",
     "summary": "Resumo",
-    "new_task": "Nova Tarefa",
-    "edit_task": "Editar Tarefa",
-    "title": "Título da Tarefa",
-    "description": "Descrição / Observações",
-    "time_estimated": "Tempo estimado/gasto (minutos)"
+    "new_task": "New Task",
+    "edit_task": "Edit Task",
+    "title": "Task Title",
+    "description": "Description / Notes",
+    "time_estimated": "Estimated/spent time (minutos)"
   },
   "summary": {
-    "total_time": "Tempo Total",
+    "total_time": "Total Time",
     "realized_workload": "Carga horária realizada",
     "remaining_workload": "Carga horária restante",
     "completed_tasks": "Tarefas concluídas"

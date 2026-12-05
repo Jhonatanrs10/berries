@@ -28,21 +28,27 @@ sanitize_package_json() {
 
 sync_lockfile_and_verify() {
 	echo "Sincronizando package-lock.json com package.json..."
-	if ! npm install --legacy-peer-deps; then
-		echo "❌ Falha no npm install --legacy-peer-deps."
+	if ! npm install; then
+		echo "❌ Falha no npm install."
 		return 1
 	fi
 
 	echo "Validando compatibilidade do lockfile com npm ci..."
 	if ! npm ci --include=dev --dry-run >/dev/null 2>&1; then
-		echo "⚠️ Aviso: npm ci --dry-run detectou diferença com --legacy-peer-deps; regenerando lockfile limpo..."
-		rm -rf package-lock.json
-		if ! npm install --legacy-peer-deps; then
+		echo "⚠️ Aviso: npm ci --dry-run detectou diferença; regenerando lockfile limpo..."
+		rm -f package-lock.json
+		if ! npm install; then
 			echo "❌ Falha ao regenerar package-lock.json."
+			return 1
+		fi
+
+		if ! npm ci --include=dev --dry-run >/dev/null 2>&1; then
+			echo "❌ Falha: mesmo após npm install, npm ci --dry-run ainda apontou divergência."
 			return 1
 		fi
 	fi
 
+	echo "✅ package.json e package-lock.json sincronizados com npm ci."
 	return 0
 }
 
@@ -51,6 +57,9 @@ check_cloud_build_readiness() {
 
 	if [ ! -f "package.json" ] || [ ! -f "package-lock.json" ]; then
 		echo "❌ Erro: package.json ou package-lock.json ausente."
+		has_issue=1
+	elif ! npm ci --include=dev --dry-run >/dev/null 2>&1; then
+		echo "❌ Erro: package-lock.json está fora de sincronia com package.json (npm ci vai falhar)."
 		has_issue=1
 	fi
 
@@ -138,15 +147,15 @@ setup_and_repair() {
 
 	echo ""
 	echo "1/4 Instalando dependências iniciais..."
-	if ! npm install --legacy-peer-deps; then
-		echo "❌ Falha no npm install --legacy-peer-deps."
+	if ! npm install; then
+		echo "❌ Falha no npm install."
 		pause
 		return 1
 	fi
 
 	echo ""
 	echo "2/4 Alinhando dependências com o Expo..."
-	if ! NPM_CONFIG_LEGACY_PEER_DEPS=true npx expo install --fix; then
+	if ! npx expo install --fix; then
 		echo "❌ Falha no npx expo install --fix."
 		pause
 		return 1
@@ -189,14 +198,14 @@ update_sdk() {
 		npm cache clean --force
 	fi
 
-	if ! npm install --legacy-peer-deps; then
+	if ! npm install; then
 		echo "❌ Falha no npm install."
 		pause
 		return 1
 	fi
 
-	NPM_CONFIG_LEGACY_PEER_DEPS=true npx expo install "expo@^$sdk_version" "expo-router@^$sdk_version"
-	NPM_CONFIG_LEGACY_PEER_DEPS=true npx expo install --fix
+	npx expo install "expo@^$sdk_version" "expo-router@^$sdk_version"
+	npx expo install --fix
 
 	if ! sync_lockfile_and_verify; then
 		pause
@@ -228,18 +237,19 @@ build_apk_cloud() {
 	echo ""
 	echo "☁️ Iniciando build na nuvem (EAS)..."
 
-	if ! check_cloud_build_readiness; then
-		echo "Build cancelado."
-		pause
-		return 1
-	fi
-
 	if ! check_expo_login; then
 		pause
 		return 1
 	fi
 
 	npx eas-cli@latest update:configure
+
+	if ! check_cloud_build_readiness; then
+		echo "Build cancelado."
+		pause
+		return 1
+	fi
+
 	npx eas-cli@latest build -p android --profile preview --clear-cache
 
 	pause
