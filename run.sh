@@ -26,6 +26,76 @@ sanitize_package_json() {
 	fi
 }
 
+sync_lockfile_and_verify() {
+	echo "Sincronizando package-lock.json com package.json..."
+	if ! npm install --legacy-peer-deps; then
+		echo "❌ Falha no npm install --legacy-peer-deps."
+		return 1
+	fi
+
+	echo "Validando compatibilidade do lockfile com npm ci..."
+	if ! npm ci --include=dev --dry-run >/dev/null 2>&1; then
+		echo "⚠️ Aviso: npm ci --dry-run detectou diferença com --legacy-peer-deps; regenerando lockfile limpo..."
+		rm -rf package-lock.json
+		if ! npm install --legacy-peer-deps; then
+			echo "❌ Falha ao regenerar package-lock.json."
+			return 1
+		fi
+	fi
+
+	return 0
+}
+
+check_cloud_build_readiness() {
+	local has_issue=0
+
+	if [ ! -f "package.json" ] || [ ! -f "package-lock.json" ]; then
+		echo "❌ Erro: package.json ou package-lock.json ausente."
+		has_issue=1
+	fi
+
+	if [ ! -f "eas.json" ]; then
+		echo "⚠️ Aviso: eas.json não encontrado na raiz do projeto."
+		has_issue=1
+	elif ! grep -q '"preview"' eas.json; then
+		echo "⚠️ Aviso: perfil 'preview' não encontrado em eas.json."
+		has_issue=1
+	fi
+
+	if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+		if git status --porcelain | grep -qE '(^| )package(-lock)?\.json$'; then
+			echo "⚠️ Aviso: package.json ou package-lock.json tem alterações locais não commitadas."
+			has_issue=1
+		fi
+
+		if git status --porcelain | grep -qvE '^\?\? '; then
+			echo "ℹ️ Há alterações locais rastreadas pelo Git; o build remoto só verá o que estiver commitado/enviado."
+		fi
+
+		local upstream
+		upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null)
+		if [ -n "$upstream" ]; then
+			local ahead
+			ahead=$(git rev-list --count "$upstream..HEAD" 2>/dev/null || echo "0")
+			if [ "$ahead" -gt 0 ]; then
+				echo "⚠️ Aviso: há $ahead commit(s) local(is) ainda não enviados (git push) para $upstream."
+				has_issue=1
+			fi
+		fi
+	fi
+
+	if [ "$has_issue" -ne 0 ]; then
+		echo ""
+		echo -n "Continuar mesmo assim com o build na nuvem? [s/N]: "
+		read -r go_ans
+		if [[ ! "${go_ans,,}" =~ ^(s|sim|y|yes)$ ]]; then
+			return 1
+		fi
+	fi
+
+	return 0
+}
+
 run_project() {
 	echo ""
 	echo "Iniciando servidor Metro (Expo)..."
@@ -67,7 +137,7 @@ setup_and_repair() {
 	fi
 
 	echo ""
-	echo "1/3 Instalando e sincronizando package-lock.json..."
+	echo "1/4 Instalando dependências iniciais..."
 	if ! npm install --legacy-peer-deps; then
 		echo "❌ Falha no npm install --legacy-peer-deps."
 		pause
@@ -75,7 +145,7 @@ setup_and_repair() {
 	fi
 
 	echo ""
-	echo "2/3 Alinhando dependências com o Expo..."
+	echo "2/4 Alinhando dependências com o Expo..."
 	if ! NPM_CONFIG_LEGACY_PEER_DEPS=true npx expo install --fix; then
 		echo "❌ Falha no npx expo install --fix."
 		pause
@@ -83,8 +153,24 @@ setup_and_repair() {
 	fi
 
 	echo ""
-	echo "3/3 Verificando saúde do projeto (npx expo-doctor)..."
+	echo "3/4 Consolidando package-lock.json após o --fix..."
+	if ! sync_lockfile_and_verify; then
+		pause
+		return 1
+	fi
+
+	echo ""
+	echo "4/4 Verificando saúde do projeto (npx expo-doctor)..."
 	npx expo-doctor
+
+	echo ""
+	echo "Checando prontidão para build/envio..."
+	[ -f "eas.json" ] && echo "✅ eas.json encontrado." || echo "⚠️ eas.json não encontrado."
+	if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+		if git status --porcelain | grep -qE '(^| )package(-lock)?\.json$'; then
+			echo "⚠️ Lembre-se de rodar 'Git Push' para enviar package.json e package-lock.json antes do build na nuvem."
+		fi
+	fi
 
 	pause
 }
@@ -111,6 +197,12 @@ update_sdk() {
 
 	NPM_CONFIG_LEGACY_PEER_DEPS=true npx expo install "expo@^$sdk_version" "expo-router@^$sdk_version"
 	NPM_CONFIG_LEGACY_PEER_DEPS=true npx expo install --fix
+
+	if ! sync_lockfile_and_verify; then
+		pause
+		return 1
+	fi
+
 	npx expo config
 	npx expo-doctor
 	pause
@@ -135,6 +227,12 @@ check_expo_login() {
 build_apk_cloud() {
 	echo ""
 	echo "☁️ Iniciando build na nuvem (EAS)..."
+
+	if ! check_cloud_build_readiness; then
+		echo "Build cancelado."
+		pause
+		return 1
+	fi
 
 	if ! check_expo_login; then
 		pause
