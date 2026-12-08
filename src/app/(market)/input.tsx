@@ -14,6 +14,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import DateTimePicker, {
   DateTimePickerEvent,
 } from "@react-native-community/datetimepicker";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Text, View } from "../../components/Themed";
 import CalculatorButtons from "../../components/Jhonatanrs/CalculatorButtons";
 import QuantitySelector from "../../components/Jhonatanrs/QuantitySelector";
@@ -34,6 +35,20 @@ export interface HistoryItem {
   market: string;
 }
 
+type PriceRecordInfo = {
+  unitValue: number;
+  market: string;
+  date: string;
+};
+
+type ProductPriceStats = {
+  best60Days: PriceRecordInfo | null;
+  bestAllTime: PriceRecordInfo | null;
+  lastPurchase: PriceRecordInfo | null;
+};
+
+const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
+
 const formatDateToBR = (d: Date): string => {
   const day = String(d.getDate()).padStart(2, "0");
   const month = String(d.getMonth() + 1).padStart(2, "0");
@@ -51,6 +66,12 @@ const parseBRDate = (str?: string): Date => {
   const parsed = new Date(year, month, day);
   return isNaN(parsed.getTime()) ? new Date() : parsed;
 };
+
+const formatBRL = (value: number): string =>
+  value.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
 
 export default function App() {
   const { t } = useTranslation();
@@ -84,6 +105,9 @@ export default function App() {
   const [showProductSuggestions, setShowProductSuggestions] = useState(false);
   const [products, setProducts] = useState<string[]>([]);
 
+  // Modal com detalhes de histórico de preço do produto (aberto ao segurar e fechado ao soltar)
+  const [priceStatsModalVisible, setPriceStatsModalVisible] = useState(false);
+
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [dailyTotal, setDailyTotal] = useState("R$ 0,00");
 
@@ -93,6 +117,12 @@ export default function App() {
   const colors = Colors[colorScheme];
 
   const clearInput1 = () => setInput1("");
+
+  const closeProductSuggestions = useCallback(() => {
+    setShowProductSuggestions(false);
+    productInputRef.current?.blur();
+    Keyboard.dismiss();
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -177,6 +207,89 @@ export default function App() {
     );
   }, [history, selectedDate]);
 
+  // Calcula estatísticas por produto: menor dos últimos 60 dias, menor geral e última compra
+  const priceStatsByProduct = useMemo(() => {
+    const map = new Map<string, ProductPriceStats>();
+    const nowTime = Date.now();
+    const cutoffTime = nowTime - SIXTY_DAYS_MS;
+
+    history.forEach((item, idx) => {
+      const key = (item.product || "").trim().toLowerCase();
+      if (!key || typeof item.unitValue !== "number" || item.unitValue <= 0) {
+        return;
+      }
+
+      const itemTime = parseBRDate(item.date).getTime();
+      const record: PriceRecordInfo = {
+        unitValue: item.unitValue,
+        market: (item.market || "").trim(),
+        date: (item.date || "").trim(),
+      };
+
+      const existing = map.get(key) || {
+        best60Days: null,
+        bestAllTime: null,
+        lastPurchase: null,
+      };
+
+      // 1. Menor preço geral
+      if (
+        !existing.bestAllTime ||
+        record.unitValue < existing.bestAllTime.unitValue ||
+        (record.unitValue === existing.bestAllTime.unitValue &&
+          itemTime >= parseBRDate(existing.bestAllTime.date).getTime())
+      ) {
+        existing.bestAllTime = record;
+      }
+
+      // 2. Menor preço dos últimos 2 meses (60 dias)
+      if (itemTime >= cutoffTime) {
+        if (
+          !existing.best60Days ||
+          record.unitValue < existing.best60Days.unitValue ||
+          (record.unitValue === existing.best60Days.unitValue &&
+            itemTime >= parseBRDate(existing.best60Days.date).getTime())
+        ) {
+          existing.best60Days = record;
+        }
+      }
+
+      // 3. Última compra registrada (mais recente por data ou posição no array)
+      if (!existing.lastPurchase) {
+        existing.lastPurchase = record;
+      } else {
+        const lastTime = parseBRDate(existing.lastPurchase.date).getTime();
+        if (itemTime >= lastTime || idx === history.length - 1) {
+          existing.lastPurchase = record;
+        }
+      }
+
+      map.set(key, existing);
+    });
+
+    return map;
+  }, [history]);
+
+  // Busca as estatísticas do produto digitado (match exato ou parcial)
+  const selectedProductStats = useMemo(() => {
+    const term = productInput.trim().toLowerCase();
+    if (!term) return null;
+
+    const exact = priceStatsByProduct.get(term);
+    if (exact) return { name: productInput.trim(), stats: exact };
+
+    for (const [key, stats] of priceStatsByProduct.entries()) {
+      if (key.includes(term)) {
+        const originalName =
+          products.find((p) => p.trim().toLowerCase() === key) ||
+          productInput.trim();
+        return { name: originalName, stats };
+      }
+    }
+
+    return null;
+  }, [productInput, priceStatsByProduct, products]);
+
   // Lista de mercados disponíveis (apenas os ativos na lista salva)
   const filteredMarkets = useMemo(() => {
     const term = marketSearch.trim().toLowerCase();
@@ -197,9 +310,29 @@ export default function App() {
 
   const handleSelectExistingProduct = (chosenProduct: string) => {
     setProductInput(chosenProduct);
-    setShowProductSuggestions(false);
-    productInputRef.current?.blur();
-    Keyboard.dismiss();
+    closeProductSuggestions();
+  };
+
+  const handleLongPressPriceStats = () => {
+    closeProductSuggestions();
+
+    if (!productInput.trim()) {
+      Vibration.vibrate(40);
+      Alert.alert(
+        t("input_market.product"),
+        t("placeholder.product_name"),
+      );
+      return;
+    }
+
+    Vibration.vibrate(25);
+    setPriceStatsModalVisible(true);
+  };
+
+  const handleReleasePriceStats = () => {
+    if (priceStatsModalVisible) {
+      setPriceStatsModalVisible(false);
+    }
   };
 
   const handleDateChange = (event: DateTimePickerEvent, pickedDate?: Date) => {
@@ -217,10 +350,8 @@ export default function App() {
   };
 
   const openMarketModal = () => {
-    Keyboard.dismiss();
-    productInputRef.current?.blur();
+    closeProductSuggestions();
     setMarketSearch("");
-    setShowProductSuggestions(false);
     setMarketModalVisible(true);
   };
 
@@ -313,9 +444,7 @@ export default function App() {
     setInput1("");
     setInput2("1");
     setProductInput("");
-    setShowProductSuggestions(false);
-    productInputRef.current?.blur();
-    Keyboard.dismiss();
+    closeProductSuggestions();
     setSelectedDate(new Date());
     setEditIndex(null);
 
@@ -419,6 +548,24 @@ export default function App() {
     (m) => m.toLowerCase() === marketSearch.trim().toLowerCase(),
   );
 
+  const hasAnyPriceStats = Boolean(
+    selectedProductStats &&
+      (selectedProductStats.stats.best60Days ||
+        selectedProductStats.stats.bestAllTime ||
+        selectedProductStats.stats.lastPurchase),
+  );
+
+  const formatRecordDetails = (record: PriceRecordInfo | null): string => {
+    if (!record) return "Sem registro";
+    const meta = [record.market, record.date].filter(Boolean).join(" • ");
+    return meta
+      ? `${formatBRL(record.unitValue)} (${meta})`
+      : formatBRL(record.unitValue);
+  };
+
+  const hasVisibleSuggestions =
+    showProductSuggestions && filteredProducts.length > 0;
+
   return (
     <View
       style={{
@@ -437,6 +584,14 @@ export default function App() {
           ),
         }}
       />
+
+      {/* Camada invisível para fechar a lista de sugestões ao tocar fora dela */}
+      {hasVisibleSuggestions && (
+        <Pressable
+          style={styles.suggestionsOutsideBackdrop}
+          onPress={closeProductSuggestions}
+        />
+      )}
 
       <Text style={[styles.value, { color: colors.text_primary }]}>
         {input2}x {formatToCurrency(input1)}
@@ -460,9 +615,7 @@ export default function App() {
             },
           ]}
           onPress={() => {
-            Keyboard.dismiss();
-            productInputRef.current?.blur();
-            setShowProductSuggestions(false);
+            closeProductSuggestions();
             setShowDatePicker(true);
           }}
           onLongPress={handleResetToToday}
@@ -499,51 +652,74 @@ export default function App() {
         </Pressable>
       </View>
 
-      {/* Campo de Produto direto na tela (mesmo visual sem borda de local e quantidade) */}
+      {/* Campo de Produto direto na tela + Botão lateral de Histórico de Preços (segura para ver, solta para fechar) */}
       <View style={styles.productFieldWrapper}>
-        <View
-          style={[
-            styles.productInputRow,
-            {
-              backgroundColor:
-                colors.background_input || colors.background_secondary,
-            },
-          ]}
-        >
-          <TextInput
-            ref={productInputRef}
+        <View style={styles.productOuterRow}>
+          <View
             style={[
-              styles.productDirectInput,
-              { color: colors.text_primary },
+              styles.productInputRow,
+              {
+                backgroundColor:
+                  colors.background_input || colors.background_secondary,
+              },
             ]}
-            placeholder={t("placeholder.product_name")}
-            placeholderTextColor="gray"
-            value={productInput}
-            onFocus={() => setShowProductSuggestions(true)}
-            onChangeText={(text) => {
-              setProductInput(text);
-              setShowProductSuggestions(true);
-            }}
-          />
+          >
+            <TextInput
+              ref={productInputRef}
+              style={[
+                styles.productDirectInput,
+                { color: colors.text_primary },
+              ]}
+              placeholder={t("placeholder.product_name")}
+              placeholderTextColor="gray"
+              value={productInput}
+              onFocus={() => setShowProductSuggestions(true)}
+              onChangeText={(text) => {
+                setProductInput(text);
+                setShowProductSuggestions(true);
+              }}
+            />
 
-          {productInput.length > 0 && (
-            <Pressable
-              style={styles.clearProductBtn}
-              onPress={() => setProductInput("")}
-            >
-              <Text
-                style={[
-                  styles.clearProductBtnText,
-                  { color: colors.danger || "#FF3B30" },
-                ]}
+            {productInput.length > 0 && (
+              <Pressable
+                style={styles.clearProductBtn}
+                onPress={() => setProductInput("")}
               >
-                X
-              </Text>
-            </Pressable>
-          )}
+                <Text
+                  style={[
+                    styles.clearProductBtnText,
+                    { color: colors.danger || "#FF3B30" },
+                  ]}
+                >
+                  X
+                </Text>
+              </Pressable>
+            )}
+          </View>
+
+          <Pressable
+            delayLongPress={250}
+            onLongPress={handleLongPressPriceStats}
+            onPressOut={handleReleasePriceStats}
+            style={({ pressed }) => [
+              styles.priceHistoryButton,
+              {
+                backgroundColor: priceStatsModalVisible
+                  ? `${colors.success}30`
+                  : colors.background_input || colors.background_secondary,
+                opacity: pressed ? 0.9 : 1,
+              },
+            ]}
+          >
+            <MaterialCommunityIcons
+              name="tag-outline"
+              size={24}
+              color={hasAnyPriceStats ? colors.success : colors.text_primary}
+            />
+          </Pressable>
         </View>
 
-        {showProductSuggestions && filteredProducts.length > 0 && (
+        {hasVisibleSuggestions && (
           <View
             style={[
               styles.suggestionsBox,
@@ -566,7 +742,10 @@ export default function App() {
                   onPress={() => handleSelectExistingProduct(item)}
                 >
                   <Text
-                    style={[styles.suggestionText, { color: colors.text_primary }]}
+                    style={[
+                      styles.suggestionText,
+                      { color: colors.text_primary },
+                    ]}
                     numberOfLines={1}
                   >
                     {item}
@@ -591,10 +770,7 @@ export default function App() {
 
             <Pressable
               style={styles.hideSuggestionsBtn}
-              onPress={() => {
-                setShowProductSuggestions(false);
-                Keyboard.dismiss();
-              }}
+              onPress={closeProductSuggestions}
             >
               <Text style={styles.hideSuggestionsText}>
                 {t("button.close")}
@@ -666,6 +842,103 @@ export default function App() {
         >
           <Text style={styles.addButtonText}>+</Text>
         </Pressable>
+      )}
+
+      {/* Modal de Comparação de Preços do Produto (visível enquanto segura o botão) */}
+      {priceStatsModalVisible && (
+        <View pointerEvents="none" style={styles.modalOverlay}>
+          <View
+            style={[
+              styles.statsModalContent,
+              {
+                backgroundColor: colors.background_secondary,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Text
+              style={[styles.statsModalTitle, { color: colors.text_primary }]}
+              numberOfLines={1}
+            >
+              {selectedProductStats?.name || productInput.trim()}
+            </Text>
+
+            {selectedProductStats ? (
+              <View
+                style={[
+                  styles.statsListContainer,
+                  { backgroundColor: colors.background_secondary },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.statCard,
+                    {
+                      backgroundColor: colors.background_primary,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.statLabel, { color: colors.success }]}>
+                    Menor nos últimos 2 meses
+                  </Text>
+                  <Text
+                    style={[styles.statValue, { color: colors.text_primary }]}
+                  >
+                    {formatRecordDetails(selectedProductStats.stats.best60Days)}
+                  </Text>
+                </View>
+
+                <View
+                  style={[
+                    styles.statCard,
+                    {
+                      backgroundColor: colors.background_primary,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.statLabel,
+                      { color: colors.info || colors.text_primary },
+                    ]}
+                  >
+                    Menor de todo o histórico
+                  </Text>
+                  <Text
+                    style={[styles.statValue, { color: colors.text_primary }]}
+                  >
+                    {formatRecordDetails(selectedProductStats.stats.bestAllTime)}
+                  </Text>
+                </View>
+
+                <View
+                  style={[
+                    styles.statCard,
+                    {
+                      backgroundColor: colors.background_primary,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.statLabel, { color: "gray" }]}>
+                    Última compra registrada
+                  </Text>
+                  <Text
+                    style={[styles.statValue, { color: colors.text_primary }]}
+                  >
+                    {formatRecordDetails(
+                      selectedProductStats.stats.lastPurchase,
+                    )}
+                  </Text>
+                </View>
+              </View>
+            ) : (
+              <Text style={styles.emptyListText}>{t("return.none")}</Text>
+            )}
+          </View>
+        </View>
       )}
 
       {/* Camada de Seleção e Exclusão de Local / Mercado (sem criar nova janela nativa) */}
@@ -809,6 +1082,16 @@ const styles = StyleSheet.create({
     color: "#007700",
     marginRight: 12,
   },
+  suggestionsOutsideBackdrop: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "transparent",
+    zIndex: 15,
+    elevation: 5,
+  },
   value: { fontSize: 32, textAlign: "center", marginBottom: 4 },
   metaContainer: {
     flexDirection: "row",
@@ -846,12 +1129,31 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     zIndex: 20,
   },
+  productOuterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "transparent",
+  },
   productInputRow: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     height: 70,
     borderRadius: 0,
     paddingHorizontal: 14,
+    elevation: 2,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.15,
+    shadowRadius: 2,
+  },
+  priceHistoryButton: {
+    width: 60,
+    height: 70,
+    borderRadius: 0,
+    justifyContent: "center",
+    alignItems: "center",
     elevation: 2,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
@@ -935,6 +1237,35 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 16,
     overflow: "hidden",
+  },
+  statsModalContent: {
+    width: "100%",
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 16,
+  },
+  statsModalTitle: {
+    fontSize: 18,
+    fontWeight: "bold",
+    textAlign: "center",
+    marginBottom: 14,
+  },
+  statsListContainer: {
+    gap: 10,
+  },
+  statCard: {
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+  },
+  statLabel: {
+    fontSize: 13,
+    fontWeight: "bold",
+    marginBottom: 4,
+  },
+  statValue: {
+    fontSize: 15,
+    fontWeight: "600",
   },
   modalSearchInput: {
     height: 46,
