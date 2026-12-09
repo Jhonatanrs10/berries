@@ -555,8 +555,8 @@ export default function App() {
         selectedProductStats.stats.lastPurchase),
   );
 
-  const formatRecordDetails = (record: PriceRecordInfo | null): string => {
-    if (!record) return "Sem registro";
+const formatRecordDetails = (record: PriceRecordInfo | null): string => {
+    if (!record) return t("input_market.no_record");
     const meta = [record.market, record.date].filter(Boolean).join(" • ");
     return meta
       ? `${formatBRL(record.unitValue)} (${meta})`
@@ -880,7 +880,7 @@ export default function App() {
                   ]}
                 >
                   <Text style={[styles.statLabel, { color: colors.success }]}>
-                    Menor nos últimos 2 meses
+                    {t("input_market.best_60_days")}
                   </Text>
                   <Text
                     style={[styles.statValue, { color: colors.text_primary }]}
@@ -904,7 +904,7 @@ export default function App() {
                       { color: colors.info || colors.text_primary },
                     ]}
                   >
-                    Menor de todo o histórico
+                    {t("input_market.best_all_time")}
                   </Text>
                   <Text
                     style={[styles.statValue, { color: colors.text_primary }]}
@@ -923,7 +923,7 @@ export default function App() {
                   ]}
                 >
                   <Text style={[styles.statLabel, { color: "gray" }]}>
-                    Última compra registrada
+                    {t("input_market.last_purchase")}
                   </Text>
                   <Text
                     style={[styles.statValue, { color: colors.text_primary }]}

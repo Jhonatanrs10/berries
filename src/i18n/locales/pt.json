@@ -188,13 +188,17 @@
     "action": "Ação",
     "date": "Data"
   },
-  "input_market": {
+"input_market": {
     "history": "Histórico",
     "product": "Produto",
     "total": "Total",
     "manage_products": "Gerenciar Produtos",
     "search_title": "Pesquisar ou Adicionar",
-    "market_placeholder": "Local?"
+    "market_placeholder": "Local?",
+    "no_record": "Sem registro",
+    "best_60_days": "Menor nos últimos 2 meses",
+    "best_all_time": "Menor de todo o histórico",
+    "last_purchase": "Última compra registrada"
   },
   "anime_tab": {
     "index": "Animes",
