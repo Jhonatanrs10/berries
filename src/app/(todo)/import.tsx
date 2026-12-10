@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { useState, useCallback, useEffect } from "react";
-import { Alert, StyleSheet, ScrollView, Platform, KeyboardAvoidingView } from "react-native";
+import { StyleSheet, ScrollView, Platform, KeyboardAvoidingView } from "react-native";
 import { Text, View } from "../../components/Themed";
 import ButtonTT from "../../components/Jhonatanrs/ButtonTT";
-import { buscarTarefas, recriarTabelaTarefas } from "../../database/db";
+import { buscarTarefas } from "../../database/db";
 import { formatarData } from "../../utils/formatacao";
 import Colors from "../../constants/Colors";
 import { useColorScheme } from "../../components/useColorScheme";
@@ -111,24 +111,6 @@ export default function TodoSummary() {
   function limparFiltro() {
     setStartDate(undefined);
     setEndDate(undefined);
-  }
-
-  async function limparBanco() {
-    Alert.alert(
-      t("return.confirm_delete") || "Limpar Dados",
-      t("return.confirm_delete_desc") || "Deseja apagar todas as tarefas permanentemente?",
-      [
-        { text: t("button.cancel"), style: "cancel" },
-        {
-          text: t("button.clean"),
-          style: "destructive",
-          onPress: async () => {
-            await recriarTabelaTarefas();
-            calcularResumo();
-          },
-        },
-      ],
-    );
   }
 
   const formatarMinutos = (mins: number) => {
@@ -304,23 +286,14 @@ export default function TodoSummary() {
           ))
         )}
       </ScrollView>
-
-      <View style={[styles.footerContainer, { backgroundColor: colors.background_primary }]}>
-        <ButtonTT
-          title={t("button.clear_database")}
-          onLongPress={limparBanco}
-          color={colors.danger}
-        />
-      </View>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 15 },
-  scrollContainer: { flex: 1, marginBottom: 10 },
+  scrollContainer: { flex: 1 },
   scrollContent: { paddingBottom: 20 },
-  separator: { height: 1, marginBottom: 10 },
   filterCard: { padding: 12, borderRadius: 10, borderWidth: 1, marginBottom: 15 },
   dateRow: { flexDirection: "row", alignItems: "center", marginBottom: 8 },
   label: { width: 50, fontSize: 15 },
@@ -331,5 +304,4 @@ const styles = StyleSheet.create({
   dayCard: { padding: 14, borderRadius: 10, borderWidth: 1, marginBottom: 10 },
   dayTitle: { fontSize: 16, fontWeight: "bold", marginBottom: 5 },
   dayDetail: { fontSize: 14, marginTop: 2 },
-  footerContainer: { paddingBottom: Platform.OS === 'ios' ? 15 : 5 },
 });

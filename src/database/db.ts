@@ -550,3 +550,24 @@ export async function recriarTabelaTarefas() {
     return false;
   }
 }
+
+// Adicionar ao final de src/database/db.ts
+export async function recriarTabelaProdutos() {
+  try {
+    const database = getDatabase();
+    await database.execAsync('DROP TABLE IF EXISTS produtos;');
+    await database.execAsync(`
+      CREATE TABLE produtos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nome TEXT NOT NULL,
+        quantidade INTEGER NOT NULL,
+        valor INTEGER NOT NULL
+      );
+    `);
+    console.log('Tabela produtos recriada com sucesso');
+    return true;
+  } catch (error) {
+    console.error('Erro ao recriar tabela produtos:', error);
+    return false;
+  }
+}

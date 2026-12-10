@@ -30,6 +30,7 @@ export interface Tarefa {
 }
 
 const DIAS_PARA_EXCLUIR = 3;
+const DIAS_PARA_EXCLUIR_CONCLUIDA = 1;
 
 function parseDataBR(dataStr: string): Date | null {
   const partes = dataStr.split("/").map(Number);
@@ -84,11 +85,18 @@ export default function TodoList() {
       const resultado = await buscarTarefas();
       let lista = resultado as Tarefa[];
 
-      // Remove automaticamente tarefas pendentes atrasadas há 3 dias ou mais
+      // Remove automaticamente:
+      // 1. Tarefas pendentes atrasadas há 3 dias ou mais
+      // 2. Tarefas concluídas no dia seguinte (1 dia ou mais)
       const tarefasManter: Tarefa[] = [];
       for (const tarefa of lista) {
         const diasAtraso = calcularDiasAtraso(tarefa.data);
-        if (!tarefa.concluida && diasAtraso >= DIAS_PARA_EXCLUIR) {
+        const deveExcluirPendente =
+          !tarefa.concluida && diasAtraso >= DIAS_PARA_EXCLUIR;
+        const deveExcluirConcluida =
+          tarefa.concluida && diasAtraso >= DIAS_PARA_EXCLUIR_CONCLUIDA;
+
+        if (deveExcluirPendente || deveExcluirConcluida) {
           await deletarTarefa(tarefa.id);
         } else {
           tarefasManter.push(tarefa);

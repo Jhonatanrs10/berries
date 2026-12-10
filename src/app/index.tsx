@@ -1,8 +1,11 @@
-// app/index.js
+// src/app/index.tsx
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { View, Text, StyleSheet, Platform, ScrollView } from "react-native";
+import { View, Text, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import ButtonTTAPP from "../components/Jhonatanrs/ButtonTTAPP";
+import BackupModal from "../components/Jhonatanrs/BackupModal";
 import { LinearGradient } from "expo-linear-gradient";
 import Colors from "../constants/Colors";
 import { useColorScheme } from "../components/useColorScheme";
@@ -12,13 +15,13 @@ import Constants from "expo-constants";
 export default function HomeScreen() {
   const { t } = useTranslation();
   const version = Constants.expoConfig?.version || "1.0.0";
+  const [backupModalVisible, setBackupModalVisible] = useState(false);
 
   const router = useRouter();
   const colorScheme = useColorScheme() ?? "light";
   const colors = Colors[colorScheme] ?? Colors.light;
   const insets = useSafeAreaInsets();
 
-  // Garantia de cores válidas para evitar falha nativa no SDK 57
   const gradientColor1 = colors?.grade1 ?? "#4c669f";
   const gradientColor2 = colors?.grade2 ?? "#192f6a";
 
@@ -70,9 +73,17 @@ export default function HomeScreen() {
             flex: 1,
             justifyContent: "flex-end",
             alignItems: "center",
-            marginTop: 50,
+            marginTop: 40,
           }}
         >
+          <Pressable
+            onPress={() => setBackupModalVisible(true)}
+            style={styles.backupFooterButton}
+          >
+            <Ionicons name="server-outline" size={16} color="white" />
+            <Text style={styles.backupFooterText}>{t("backup.footer_button")}</Text>
+          </Pressable>
+
           <Text style={{ color: "white", fontSize: 10, fontWeight: "bold" }}>
             Copyright © {new Date().getFullYear()} Berries. {t("copyright")}.
           </Text>
@@ -82,6 +93,10 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
 
+      <BackupModal
+        visible={backupModalVisible}
+        onClose={() => setBackupModalVisible(false)}
+      />
     </View>
   );
 }
@@ -89,7 +104,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    position: "relative", // Garante a ancoragem do absoluteFill do gradiente
+    position: "relative",
   },
   scrollView: {
     flex: 1,
@@ -103,5 +118,21 @@ const styles = StyleSheet.create({
   },
   spacer: {
     height: 20,
+  },
+  backupFooterButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.45)",
+    backgroundColor: "rgba(0, 0, 0, 0.25)",
+    marginBottom: 14,
+  },
+  backupFooterText: {
+    color: "white",
+    fontSize: 12,
+    fontWeight: "bold",
   },
 });

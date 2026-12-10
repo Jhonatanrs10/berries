@@ -2,20 +2,14 @@ import { useTranslation } from "react-i18next";
 import { useState, useCallback } from "react";
 import { Alert, StyleSheet, ScrollView, Platform } from "react-native";
 import { Text, View } from "../../components/Themed";
-import * as DocumentPicker from "expo-document-picker";
-import * as FileSystem from "expo-file-system/legacy"; // Corrected import
 import * as Sharing from "expo-sharing";
 import * as Print from "expo-print";
 import ButtonTT from "../../components/Jhonatanrs/ButtonTT";
-import {
-  buscarTransacoes,
-  salvarTransacao,
-  recriarTabela,
-} from "../../database/db";
+import { buscarTransacoes, salvarTransacao } from "../../database/db";
 import { formatarData } from "../../utils/formatacao";
 import Colors from "../../constants/Colors";
 import { useColorScheme } from "../../components/useColorScheme";
-import DateTimePicker from "@react-native-community/datetimepicker"; // Import for date picker
+import DateTimePicker from "@react-native-community/datetimepicker";
 import { useFocusEffect } from "expo-router";
 
 type TipoTransacao =
@@ -35,30 +29,27 @@ type Transacao = {
   caixa: string;
   categoria: string;
   quantidade: number;
-  valor: number; // Valor unitário em centavos
+  valor: number;
   tipo_transacao: TipoTransacao;
   acao: Acao;
   data: string;
 };
 
-// Interface para o resumo por Categoria dentro de um Mês (e Caixa)
 interface CategoriaResumoDetalhe {
   totalEntradasCategoria: number;
   totalSaidasCategoria: number;
 }
 
-// Interface para o resumo por Mês dentro de uma Caixa
 interface MesResumoDetalhe {
-  totalEntradasMes: number; // Total geral de entradas para este mês nesta caixa
-  totalSaidasMes: number; // Total geral de saídas para este mês nesta caixa
-  categorias: Record<string, CategoriaResumoDetalhe>; // Detalhes por categoria dentro deste mês
+  totalEntradasMes: number;
+  totalSaidasMes: number;
+  categorias: Record<string, CategoriaResumoDetalhe>;
 }
 
-// Interface atualizada para o resumo por Caixa, incluindo o detalhe por Mês
 interface CaixaResumo {
-  totalEntradasCaixa: number; // Total acumulado de entradas no Caixa (geral)
-  totalSaidasCaixa: number; // Total acumulado de saídas no Caixa (geral)
-  meses: Record<string, MesResumoDetalhe>; // Detalhes por mês dentro desta caixa
+  totalEntradasCaixa: number;
+  totalSaidasCaixa: number;
+  meses: Record<string, MesResumoDetalhe>;
 }
 
 export default function Import() {
@@ -67,20 +58,16 @@ export default function Import() {
   const colors = Colors[colorScheme];
   const [importando, setImportando] = useState(false);
   const [exportando, setExportando] = useState(false);
-  // Estado para armazenar o resumo por Caixa, que agora contém detalhes por mês e categoria
   const [resumoPorCaixa, setResumoPorCaixa] = useState<
     Record<string, CaixaResumo>
   >({});
   const [carregandoResumo, setCarregandoResumo] = useState(false);
-  const [valorAtual, setValorAtual] = useState(0); // Saldo geral em reais (após divisão por 100)
+  const [valorAtual, setValorAtual] = useState(0);
 
-  // New state variables for date filtering
   const [startDate, setStartDate] = useState<Date | undefined>(undefined);
   const [endDate, setEndDate] = useState<Date | undefined>(undefined);
   const [showDatePickerStart, setShowDatePickerStart] = useState(false);
   const [showDatePickerEnd, setShowDatePickerEnd] = useState(false);
-
-  // State to control if filters are applied, showing more details in the summary section
   const [filtersApplied, setFiltersApplied] = useState(false);
 
   async function limparFiltro() {
@@ -89,7 +76,6 @@ export default function Import() {
     setEndDate(undefined);
   }
 
-  // --- Função para calcular o valor atual total (sempre com todas as transações) ---
   const calcularValorAtualTotal = useCallback(async () => {
     try {
       const allTransacoes = (await buscarTransacoes()) as Transacao[];
@@ -111,41 +97,31 @@ export default function Import() {
     }
   }, [t]);
 
-  // Effect to calculate total value on initial load and whenever data changes
   useFocusEffect(
     useCallback(() => {
       calcularValorAtualTotal();
     }, [calcularValorAtualTotal]),
   );
 
-  // --- Função para calcular o resumo por Caixa, Mês e Categoria (com filtro) ---
   const calcularResumoDados = useCallback(async () => {
     setCarregandoResumo(true);
     try {
       const allTransacoes = (await buscarTransacoes()) as Transacao[];
       let transacoes = allTransacoes;
 
-      // Determine if any date filter is applied for the *detailed summary*
       const isDateFilterActive =
         startDate !== undefined || endDate !== undefined;
-      setFiltersApplied(isDateFilterActive); // Update the filter status for rendering
+      setFiltersApplied(isDateFilterActive);
 
-      // Normaliza as datas de início e fim zerando horas / ajustando limites
       const startOfDay = startDate ? new Date(startDate) : undefined;
-      if (startOfDay) {
-        startOfDay.setHours(0, 0, 0, 0);
-      }
+      if (startOfDay) startOfDay.setHours(0, 0, 0, 0);
 
       const endOfDay = endDate ? new Date(endDate) : undefined;
-      if (endOfDay) {
-        endOfDay.setHours(23, 59, 59, 999);
-      }
+      if (endOfDay) endOfDay.setHours(23, 59, 59, 999);
 
-      // Aplica a filtragem por data nas transações
       if (startOfDay || endOfDay) {
         transacoes = allTransacoes.filter((t) => {
           const [day, month, year] = t.data.split("/").map(Number);
-          // Usamos meio-dia (12:00) para evitar variações por fuso horário/horário de verão
           const transactionDate = new Date(year, month - 1, day, 12, 0, 0);
 
           if (startOfDay && endOfDay) {
@@ -163,9 +139,8 @@ export default function Import() {
 
       transacoes.forEach((t) => {
         const valorTotalTransacao = t.valor * t.quantidade;
-
         const dataPartes = t.data.split("/");
-        const mesAnoChave = `${dataPartes[1]}/${dataPartes[2]}`; // MM/AAAA
+        const mesAnoChave = `${dataPartes[1]}/${dataPartes[2]}`;
 
         if (!resumoCaixas[t.caixa]) {
           resumoCaixas[t.caixa] = {
@@ -175,14 +150,12 @@ export default function Import() {
           };
         }
 
-        // Always accumulate totals for the specific box (general box total)
         if (t.acao === "saida") {
           resumoCaixas[t.caixa].totalSaidasCaixa += valorTotalTransacao;
         } else if (t.acao === "entrada") {
           resumoCaixas[t.caixa].totalEntradasCaixa += valorTotalTransacao;
         }
 
-        // 2. Inicializa o mês dentro do Caixa se ele não existir
         if (!resumoCaixas[t.caixa].meses[mesAnoChave]) {
           resumoCaixas[t.caixa].meses[mesAnoChave] = {
             totalEntradasMes: 0,
@@ -191,7 +164,6 @@ export default function Import() {
           };
         }
 
-        // Acumula os totais para o mês específico dentro do Caixa
         if (t.acao === "saida") {
           resumoCaixas[t.caixa].meses[mesAnoChave].totalSaidasMes +=
             valorTotalTransacao;
@@ -200,7 +172,6 @@ export default function Import() {
             valorTotalTransacao;
         }
 
-        // 3. Inicializa a categoria dentro do mês e do Caixa se ela não existir
         if (!resumoCaixas[t.caixa].meses[mesAnoChave].categorias[t.categoria]) {
           resumoCaixas[t.caixa].meses[mesAnoChave].categorias[t.categoria] = {
             totalEntradasCategoria: 0,
@@ -208,7 +179,6 @@ export default function Import() {
           };
         }
 
-        // Acumula os totais para a categoria específica dentro do mês e do Caixa
         if (t.acao === "saida") {
           resumoCaixas[t.caixa].meses[mesAnoChave].categorias[
             t.categoria
@@ -234,272 +204,6 @@ export default function Import() {
     }, [calcularResumoDados]),
   );
 
-  // --- Exportar Transações (CSV) ---
-  async function exportarTransacoes() {
-    try {
-      setExportando(true);
-      const transacoes = (await buscarTransacoes()) as Transacao[];
-
-      transacoes.sort((a, b) => a.id - b.id);
-
-      const cabecalho =
-        "Description;Wallet;Category;Quantity;Value;Type;Action;Date\n";
-
-      const linhas = transacoes.map((t) => {
-        const escapeAndQuote = (text: string | number | null) => {
-          if (text === null || text === undefined) return "";
-          const str = String(text);
-          const displayValue =
-            typeof text === "number" && ["valor"].includes("valor")
-              ? text
-              : str;
-
-          if (
-            String(displayValue).includes(";") ||
-            String(displayValue).includes('"') ||
-            String(displayValue).includes("\n")
-          ) {
-            return `"${String(displayValue).replace(/"/g, '""')}"`;
-          }
-          return String(displayValue);
-        };
-
-        return `${escapeAndQuote(t.descricao)};${escapeAndQuote(t.caixa)};${escapeAndQuote(t.categoria)};${escapeAndQuote(t.quantidade)};${escapeAndQuote(t.valor)};${escapeAndQuote(t.tipo_transacao)};${escapeAndQuote(t.acao)};${escapeAndQuote(t.data)}`;
-      });
-
-      const conteudo = cabecalho + linhas.join("\n");
-      const dataAtual = new Date()
-        .toLocaleDateString("pt-BR")
-        .replace(/\//g, "-");
-      const nomeArquivo = `finance_${dataAtual}.txt`;
-
-      const fileUri = FileSystem.cacheDirectory + nomeArquivo;
-      await FileSystem.writeAsStringAsync(fileUri, conteudo, {
-        encoding: FileSystem.EncodingType.UTF8,
-      });
-
-      const isAvailable = await Sharing.isAvailableAsync();
-      if (!isAvailable) {
-        Alert.alert(t("return.error"), t("return.error_share"));
-        return;
-      }
-
-      await Sharing.shareAsync(fileUri, {
-        UTI: "public.plain-text",
-        mimeType: "text/plain",
-        dialogTitle: "Save Transactions",
-      });
-
-      //Alert.alert(t('return.success'), t('return.success_export_finance'));
-    } catch (error: unknown) {
-      console.error("Error exporting transactions:", error);
-      let errorMessage = t("return.error_export_finance");
-      if (error instanceof Error) {
-        errorMessage = `The transactions could not be exported. ${error.message}`;
-      }
-      Alert.alert(t("return.error"), errorMessage);
-    } finally {
-      setExportando(false);
-    }
-  }
-
-  // --- Importar Transações (CSV) ---
-  async function importarTransacoes() {
-    try {
-      setImportando(true);
-
-      const resultado = await DocumentPicker.getDocumentAsync({
-        type: "*/*",
-        copyToCacheDirectory: true,
-      });
-
-      if (resultado.canceled) {
-        return;
-      }
-
-      const arquivo = resultado.assets[0];
-      const conteudo = await FileSystem.readAsStringAsync(arquivo.uri);
-      const linhas = conteudo.split("\n");
-
-      if (linhas.length === 0) {
-        Alert.alert(t("return.error"), t("return.import_empty"));
-        return;
-      }
-
-      const cabecalhoLinha = linhas[0].trim();
-      const cabecalho = cabecalhoLinha.split(";").map((h) => h.trim());
-
-      const camposEssenciais = [
-        "Description",
-        "Wallet",
-        "Category",
-        "Quantity",
-        "Value",
-        "Type",
-        "Action",
-        "Date",
-      ];
-      const camposMinimosValidos = camposEssenciais.every((campo) =>
-        cabecalho.includes(campo),
-      );
-
-      if (!camposMinimosValidos) {
-        Alert.alert(t("return.error"), t("return.error_import_format_finance"));
-        return;
-      }
-
-      let importadas = 0;
-      let erros = 0;
-      const linhasComErro: string[] = [];
-
-      function parseCsvLine(line: string): string[] {
-        const result: string[] = [];
-        let inQuote = false;
-        let currentField = "";
-
-        for (let i = 0; i < line.length; i++) {
-          const char = line[i];
-
-          if (char === '"') {
-            if (!inQuote) {
-              inQuote = true;
-            } else {
-              if (i + 1 < line.length && line[i + 1] === '"') {
-                currentField += '"';
-                i++;
-              } else {
-                inQuote = false;
-              }
-            }
-          } else if (char === ";" && !inQuote) {
-            result.push(currentField);
-            currentField = "";
-          } else {
-            currentField += char;
-          }
-        }
-        result.push(currentField);
-        return result.map((field) => field.trim());
-      }
-
-      for (let i = 1; i < linhas.length; i++) {
-        if (!linhas[i].trim()) continue;
-
-        const valores = parseCsvLine(linhas[i]);
-
-        const indices = camposEssenciais.map((campo) =>
-          cabecalho.indexOf(campo),
-        );
-        const todosIndicesValidos = indices.every(
-          (index) => index !== -1 && index < valores.length,
-        );
-
-        if (!todosIndicesValidos) {
-          console.log(
-            "Line skipped - essential fields missing or incorrect number of columns:",
-            linhas[i],
-          );
-          linhasComErro.push(
-            `Line ${i + 1}: "${linhas[i].substring(0, Math.min(linhas[i].length, 50))}..." - Campos essenciais faltando ou número incorreto de colunas.`,
-          );
-          erros++;
-          continue;
-        }
-
-        try {
-          const rawTipoTransacao = valores[cabecalho.indexOf("Type")];
-          const tipoTransacaoValues: TipoTransacao[] = [
-            "PIX",
-            "Dinheiro",
-            "Boleto",
-            "Débito",
-            "Crédito",
-            "TED",
-            "DOC",
-            "Distinto",
-          ];
-          if (
-            !tipoTransacaoValues.includes(rawTipoTransacao as TipoTransacao)
-          ) {
-            throw new Error(`Invalid transaction type: "${rawTipoTransacao}"`);
-          }
-          const tipo_transacao: TipoTransacao =
-            rawTipoTransacao as TipoTransacao;
-
-          const rawAcao = valores[cabecalho.indexOf("Action")].toLowerCase();
-          let acao: Acao;
-          if (rawAcao === "entrada" || rawAcao === "ganho") {
-            acao = "entrada";
-          } else if (rawAcao === "saida" || rawAcao === "gasto") {
-            acao = "saida";
-          } else {
-            throw new Error(`Invalid action: "${rawAcao}"`);
-          }
-
-          let dataBruta = valores[cabecalho.indexOf("Date")];
-          if (dataBruta.includes("-")) {
-            dataBruta = dataBruta.replace(/-/g, "/");
-          }
-          const data = formatarData(dataBruta);
-
-          const valorParsed = parseFloat(valores[cabecalho.indexOf("Value")]);
-
-          const transacao: Omit<Transacao, "id"> = {
-            descricao: valores[cabecalho.indexOf("Description")],
-            caixa: valores[cabecalho.indexOf("Wallet")],
-            categoria: valores[cabecalho.indexOf("Category")],
-            quantidade: parseInt(valores[cabecalho.indexOf("Quantity")]),
-            valor: valorParsed,
-            tipo_transacao: tipo_transacao,
-            acao: acao,
-            data: data,
-          };
-
-          if (isNaN(transacao.quantidade) || isNaN(transacao.valor)) {
-            throw new Error("Quantity or Value are not valid numbers.");
-          }
-
-          await salvarTransacao(transacao);
-          importadas++;
-        } catch (error: unknown) {
-          console.error(
-            "Error importing transaction:",
-            error,
-            "Line:",
-            linhas[i],
-          );
-          let detail = "";
-          if (error instanceof Error) {
-            detail = `: ${error.message}`;
-          } else if (typeof error === "string") {
-            detail = `: ${error}`;
-          }
-          linhasComErro.push(
-            `Line ${i + 1}: "${linhas[i].substring(0, Math.min(linhas[i].length, 50))}..." - Erro${detail}`,
-          );
-          erros++;
-        }
-      }
-
-      Alert.alert(
-        t("return.import_completed"),
-        `${t("return.imported")}: ${importadas}\n${t("return.failed")}: ${erros}`,
-      );
-      calcularResumoDados(); // Recalculate filtered summary
-      calcularValorAtualTotal(); // Recalculate total value
-    } catch (error: unknown) {
-      console.error("General error when importing:", error);
-      let errorMessage = t("return.error_import_format");
-      if (error instanceof Error) {
-        errorMessage += `\nDetails: ${error.message}`;
-      }
-      Alert.alert(t("return.error"), errorMessage);
-    } finally {
-      setImportando(false);
-    }
-  }
-
-  // --- Importar Dados de Teste ---
   async function importarDadosTeste() {
     try {
       setImportando(true);
@@ -586,7 +290,7 @@ export default function Import() {
           tipo_transacao: "Boleto",
           acao: "saida",
           data: formatarData(new Date("2025-05-15")),
-        }, // Mês anterior
+        },
         {
           descricao: "Receita Antiga",
           caixa: "Filho",
@@ -596,21 +300,15 @@ export default function Import() {
           tipo_transacao: "PIX",
           acao: "entrada",
           data: formatarData(new Date("2025-05-20")),
-        }, // Mês anterior
+        },
       ];
 
       for (const transacao of dadosTeste) {
         try {
           await salvarTransacao(transacao as Omit<Transacao, "id">);
           importadas++;
-        } catch (error: unknown) {
+        } catch (error) {
           console.error("Error importing test transaction:", error);
-          let errorMessage = t("return.error_import_format");
-          if (error instanceof Error) {
-            errorMessage += `\nDetails: ${error.message}`;
-          } else if (typeof error === "string") {
-            errorMessage += `\nDetails: ${error}`;
-          }
           erros++;
         }
       }
@@ -619,21 +317,16 @@ export default function Import() {
         t("return.import_test"),
         `${t("return.imported")}: ${importadas}\n${t("return.failed")}: ${erros}`,
       );
-      calcularResumoDados(); // Recalculate filtered summary
-      calcularValorAtualTotal(); // Recalculate total value
-    } catch (error: unknown) {
+      calcularResumoDados();
+      calcularValorAtualTotal();
+    } catch (error) {
       console.error("General error when importing test data:", error);
-      let errorMessage = t("return.error_import_format");
-      if (error instanceof Error) {
-        errorMessage += `\nDetails: ${error.message}`;
-      }
-      Alert.alert(t("return.error"), errorMessage);
+      Alert.alert(t("return.error"), t("return.error_import_format"));
     } finally {
       setImportando(false);
     }
   }
 
-  // --- Função Dev para cadastrar 'Corte de Cabelo' ---
   async function cadastrarCorteCabelo() {
     try {
       setImportando(true);
@@ -650,13 +343,11 @@ export default function Import() {
       };
 
       await salvarTransacao(novoCadastro);
-
       Alert.alert(t("return.success"), t("return.success_add"));
 
-      // Atualiza os valores na interface
       calcularResumoDados();
       calcularValorAtualTotal();
-    } catch (error: unknown) {
+    } catch (error) {
       console.error("Erro ao cadastrar transação de teste:", error);
       Alert.alert(t("return.error"), t("return.error_add"));
     } finally {
@@ -664,63 +355,16 @@ export default function Import() {
     }
   }
 
-  // --- Limpar Banco de Dados ---
-  async function limparBancoDados() {
-    Alert.alert(
-      t("return.clear_database"),
-      t("return.clear_anime_database_sure"),
-      [
-        { text: t("button.cancel"), style: "cancel" },
-        {
-          text: t("button.clean"),
-          style: "destructive",
-          onPress: async () => {
-            try {
-              setImportando(true);
-              const sucesso = await recriarTabela();
-              if (sucesso) {
-                Alert.alert(
-                  t("return.success"),
-                  t("return.cleaned_finance_database"),
-                );
-              } else {
-                Alert.alert(t("return.error"), t("return.clear_error"));
-              }
-              calcularResumoDados(); // Recalculate filtered summary
-              calcularValorAtualTotal(); // Recalculate total value
-            } catch (error: unknown) {
-              console.error("Error clearing database:", error);
-              let errorMessage = t("return.clear_error");
-              if (error instanceof Error) {
-                errorMessage += `\nDetails: ${error.message}`;
-              }
-              Alert.alert(t("return.error"), errorMessage);
-            } finally {
-              setImportando(false);
-            }
-          },
-        },
-      ],
-    );
-  }
-
-  // --- Função para gerar dados para o relatório (agrupamento por mês, caixa, categoria) ---
   const gerarDadosParaRelatorio = useCallback(async () => {
     const allTransacoes = (await buscarTransacoes()) as Transacao[];
     let transacoes = allTransacoes;
 
-    // Normaliza as datas limite para abranger todo o dia inicial e final
     const startOfDay = startDate ? new Date(startDate) : undefined;
-    if (startOfDay) {
-      startOfDay.setHours(0, 0, 0, 0);
-    }
+    if (startOfDay) startOfDay.setHours(0, 0, 0, 0);
 
     const endOfDay = endDate ? new Date(endDate) : undefined;
-    if (endOfDay) {
-      endOfDay.setHours(23, 59, 59, 999);
-    }
+    if (endOfDay) endOfDay.setHours(23, 59, 59, 999);
 
-    // Aplica o filtro de data no relatório
     if (startOfDay || endOfDay) {
       transacoes = allTransacoes.filter((t) => {
         const [day, month, year] = t.data.split("/").map(Number);
@@ -759,15 +403,11 @@ export default function Import() {
 
     transacoes.forEach((t) => {
       const valorTotalTransacao = t.valor * t.quantidade;
-
       const [_, mes, ano] = t.data.split("/");
-      const chaveMesAno = `${ano}-${mes}`; // YYYY-MM
-
+      const chaveMesAno = `${ano}-${mes}`;
       const chaveCombinacao = `${t.caixa}:::${t.categoria}`;
 
-      if (!resumoMensal[ano]) {
-        resumoMensal[ano] = {};
-      }
+      if (!resumoMensal[ano]) resumoMensal[ano] = {};
       if (!resumoMensal[ano][chaveMesAno]) {
         resumoMensal[ano][chaveMesAno] = {
           combinacoes: {},
@@ -804,7 +444,6 @@ export default function Import() {
     return { resumoMensal };
   }, [startDate, endDate]);
 
-  // --- Função para gerar conteúdo HTML do relatório PDF ---
   const gerarConteudoHtmlRelatorio = useCallback(async () => {
     const { resumoMensal } = await gerarDadosParaRelatorio();
     const dataGeracao = new Date().toLocaleDateString("pt-BR", {
@@ -829,13 +468,10 @@ export default function Import() {
             border-radius: 5px;
             page-break-before: always;
           }
-          .subsection:first-of-type {
-            page-break-before: auto;
-          }
+          .subsection:first-of-type { page-break-before: auto; }
           table { width: 100%; border-collapse: collapse; margin-top: 10px; }
           th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
           th { background-color: #f2f2f2; }
-          .total-row td { font-weight: bold; background-color: #e6e6e6; }
           .entry { color: #28a745; font-weight: bold; }
           .exit { color: #dc3545; font-weight: bold; }
           .balance { color: #007bff; font-weight: bold; }
@@ -874,19 +510,14 @@ export default function Import() {
       htmlContent += `<p style="text-align: center;">Nenhum dado disponível para o relatório no período selecionado.</p>`;
     } else {
       anosOrdenados.forEach((ano) => {
-        htmlContent += `
-          <div class="section">
-            <h2>${t("year")}: ${ano}</h2>
-        `;
+        htmlContent += `<div class="section"><h2>${t("year")}: ${ano}</h2>`;
 
-        const mesesDoAnoOrdenados = Object.keys(resumoMensal[ano]).sort(
-          (a, b) => {
-            const [anoA, mesA] = a.split("-");
-            const [anoB, mesB] = b.split("-");
-            if (anoA !== anoB) return parseInt(anoA) - parseInt(anoB);
-            return parseInt(mesA) - parseInt(mesB);
-          },
-        );
+        const mesesDoAnoOrdenados = Object.keys(resumoMensal[ano]).sort((a, b) => {
+          const [anoA, mesA] = a.split("-");
+          const [anoB, mesB] = b.split("-");
+          if (anoA !== anoB) return parseInt(anoA) - parseInt(anoB);
+          return parseInt(mesA) - parseInt(mesB);
+        });
 
         mesesDoAnoOrdenados.forEach((chaveMesAno) => {
           const [anoStrMes, mesNumeroStr] = chaveMesAno.split("-");
@@ -894,13 +525,14 @@ export default function Import() {
           const nomeMes = mesesNomes[mesIndex];
 
           const dadosMes = resumoMensal[ano][chaveMesAno];
-          const entradasMesReais = (
-            dadosMes.totalEntradasMes / 100
-          ).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-          const saidasMesReais = (dadosMes.totalSaidasMes / 100).toLocaleString(
-            "pt-BR",
-            { style: "currency", currency: "BRL" },
-          );
+          const entradasMesReais = (dadosMes.totalEntradasMes / 100).toLocaleString("pt-BR", {
+            style: "currency",
+            currency: "BRL",
+          });
+          const saidasMesReais = (dadosMes.totalSaidasMes / 100).toLocaleString("pt-BR", {
+            style: "currency",
+            currency: "BRL",
+          });
           const saldoMesReais = (
             (dadosMes.totalEntradasMes - dadosMes.totalSaidasMes) /
             100
@@ -927,22 +559,9 @@ export default function Import() {
                 <tbody>
           `;
 
-          type CaixaCategoriaItem = {
-            caixa: string;
-            categoria: string;
-            totalEntradas: number;
-            totalSaidas: number;
-          };
-
-          const caixaCategoriaItens: CaixaCategoriaItem[] = Object.values(
-            dadosMes.combinacoes,
-          );
-
-          caixaCategoriaItens.sort((a, b) => {
+          const caixaCategoriaItens = Object.values(dadosMes.combinacoes).sort((a, b) => {
             const caixaCompare = a.caixa.localeCompare(b.caixa);
-            if (caixaCompare !== 0) {
-              return caixaCompare;
-            }
+            if (caixaCompare !== 0) return caixaCompare;
             return a.categoria.localeCompare(b.categoria);
           });
 
@@ -950,14 +569,14 @@ export default function Import() {
             htmlContent += `<tr><td colspan="5">Nenhum detalhe disponível para este mês.</td></tr>`;
           } else {
             caixaCategoriaItens.forEach((item) => {
-              const entradasReais = (item.totalEntradas / 100).toLocaleString(
-                "pt-BR",
-                { style: "currency", currency: "BRL" },
-              );
-              const saidasReais = (item.totalSaidas / 100).toLocaleString(
-                "pt-BR",
-                { style: "currency", currency: "BRL" },
-              );
+              const entradasReais = (item.totalEntradas / 100).toLocaleString("pt-BR", {
+                style: "currency",
+                currency: "BRL",
+              });
+              const saidasReais = (item.totalSaidas / 100).toLocaleString("pt-BR", {
+                style: "currency",
+                currency: "BRL",
+              });
               const saldoReais = (
                 (item.totalEntradas - item.totalSaidas) /
                 100
@@ -975,12 +594,9 @@ export default function Import() {
             });
           }
 
-          htmlContent += `
-                </tbody>
-              </table>
-            </div> `;
+          htmlContent += `</tbody></table></div>`;
         });
-        htmlContent += `</div> `;
+        htmlContent += `</div>`;
       });
     }
 
@@ -996,11 +612,9 @@ export default function Import() {
     return htmlContent;
   }, [gerarDadosParaRelatorio, startDate, endDate, t]);
 
-  // --- Função para gerar o relatório PDF ---
   async function gerarRelatorioPdf() {
     try {
       setExportando(true);
-
       const html = await gerarConteudoHtmlRelatorio();
       const { uri } = await Print.printToFileAsync({ html });
 
@@ -1012,8 +626,6 @@ export default function Import() {
           mimeType: "application/pdf",
         });
       }
-
-      //Alert.alert('Sucesso', 'Relatório PDF gerado e pronto para ser compartilhado!');
     } catch (error) {
       console.error("Erro ao gerar PDF:", error);
       Alert.alert(t("return.error"), t("pdf.error-perm"));
@@ -1046,21 +658,6 @@ export default function Import() {
       <View style={styles.header}>
         <ButtonTT
           buttonStyle={{ marginVertical: 5 }}
-          title={t("button.import") + " CSV"}
-          onPress={importarTransacoes}
-          disabled={importando}
-          color={colors.info}
-        />
-        <ButtonTT
-          buttonStyle={{ marginVertical: 5 }}
-          title={t("button.export") + " CSV"}
-          onPress={exportarTransacoes}
-          disabled={importando}
-          color={colors.warning}
-        />
-
-        <ButtonTT
-          buttonStyle={{ marginVertical: 5 }}
           title={t("button.haircut")}
           onPress={cadastrarCorteCabelo}
           disabled={importando}
@@ -1083,9 +680,7 @@ export default function Import() {
               {t("return.from")}:
             </Text>
             <ButtonTT
-              title={
-                startDate ? formatarData(startDate) : t("return.date_start")
-              }
+              title={startDate ? formatarData(startDate) : t("return.date_start")}
               onPress={() => setShowDatePickerStart(true)}
               color={colors.button_primary}
               buttonStyle={styles.datePickerButton}
@@ -1130,14 +725,7 @@ export default function Import() {
               }}
             />
           )}
-          <ButtonTT
-            buttonStyle={{ marginVertical: 10 }}
-            title={t("button.apply")}
-            displayButton={false}
-            onPress={calcularResumoDados}
-            disabled={carregandoResumo}
-            color={colors.info}
-          />
+
           <ButtonTT
             buttonStyle={{ marginVertical: 5 }}
             title={t("button.clean")}
@@ -1160,9 +748,7 @@ export default function Import() {
             { backgroundColor: colors.background_secondary },
           ]}
         >
-          <Text
-            style={[styles.resumoGeralLabel, { color: colors.text_primary }]}
-          >
+          <Text style={[styles.resumoGeralLabel, { color: colors.text_primary }]}>
             {t("return.current_value_total")}:
           </Text>
           <Text
@@ -1179,9 +765,7 @@ export default function Import() {
         </View>
 
         {carregandoResumo ? (
-          <Text style={{ color: colors.text_primary }}>
-            Calculando resumo...
-          </Text>
+          <Text style={{ color: colors.text_primary }}>Calculando resumo...</Text>
         ) : (
           <>
             {Object.keys(resumoPorCaixa).length > 0 ? (
@@ -1196,47 +780,34 @@ export default function Import() {
                     ]}
                   >
                     <Text
-                      style={[
-                        styles.resumoCaixaTitulo,
-                        { color: colors.text_primary },
-                      ]}
+                      style={[styles.resumoCaixaTitulo, { color: colors.text_primary }]}
                     >
                       {t("input_finance.wallet")}: {caixa}
                     </Text>
                     <Text
-                      style={[
-                        styles.resumoValorGeral,
-                        { color: colors.text_primary },
-                      ]}
+                      style={[styles.resumoValorGeral, { color: colors.text_primary }]}
                     >
                       {t("return.total_cash_inflow")}:{" "}
-                      {(dadosCaixa.totalEntradasCaixa / 100).toLocaleString(
-                        "pt-BR",
-                        { style: "currency", currency: "BRL" },
-                      )}
+                      {(dadosCaixa.totalEntradasCaixa / 100).toLocaleString("pt-BR", {
+                        style: "currency",
+                        currency: "BRL",
+                      })}
                     </Text>
                     <Text
-                      style={[
-                        styles.resumoValorGeral,
-                        { color: colors.text_primary },
-                      ]}
+                      style={[styles.resumoValorGeral, { color: colors.text_primary }]}
                     >
                       {t("return.total_cash_outflow")}:{" "}
-                      {(dadosCaixa.totalSaidasCaixa / 100).toLocaleString(
-                        "pt-BR",
-                        { style: "currency", currency: "BRL" },
-                      )}
+                      {(dadosCaixa.totalSaidasCaixa / 100).toLocaleString("pt-BR", {
+                        style: "currency",
+                        currency: "BRL",
+                      })}
                     </Text>
                     <Text
-                      style={[
-                        styles.resumoValorGeral,
-                        { color: colors.text_primary },
-                      ]}
+                      style={[styles.resumoValorGeral, { color: colors.text_primary }]}
                     >
                       {t("return.total_cash_balance")}:{" "}
                       {(
-                        (dadosCaixa.totalEntradasCaixa -
-                          dadosCaixa.totalSaidasCaixa) /
+                        (dadosCaixa.totalEntradasCaixa - dadosCaixa.totalSaidasCaixa) /
                         100
                       ).toLocaleString("pt-BR", {
                         style: "currency",
@@ -1250,25 +821,19 @@ export default function Import() {
                           .sort(([mesAnoA], [mesAnoB]) => {
                             const [mesA, anoA] = mesAnoA.split("/");
                             const [mesB, anoB] = mesAnoB.split("/");
-                            if (anoA !== anoB)
-                              return parseInt(anoA) - parseInt(anoB);
+                            if (anoA !== anoB) return parseInt(anoA) - parseInt(anoB);
                             return parseInt(mesA) - parseInt(mesB);
                           })
                           .map(([mesAnoChave, dadosMes]) => {
-                            const [mesNumeroStr, anoStr] =
-                              mesAnoChave.split("/");
-                            const nomeMes =
-                              mesesNomes[parseInt(mesNumeroStr, 10) - 1];
+                            const [mesNumeroStr, anoStr] = mesAnoChave.split("/");
+                            const nomeMes = mesesNomes[parseInt(mesNumeroStr, 10) - 1];
 
                             return (
                               <View
                                 key={`${caixa}-${mesAnoChave}`}
                                 style={[
                                   styles.resumoMesContainer,
-                                  {
-                                    backgroundColor:
-                                      colors.background_secondary,
-                                  },
+                                  { backgroundColor: colors.background_secondary },
                                 ]}
                               >
                                 <Text
@@ -1286,12 +851,10 @@ export default function Import() {
                                   ]}
                                 >
                                   {t("return.generated_income_month")}:{" "}
-                                  {(
-                                    dadosMes.totalEntradasMes / 100
-                                  ).toLocaleString("pt-BR", {
-                                    style: "currency",
-                                    currency: "BRL",
-                                  })}
+                                  {(dadosMes.totalEntradasMes / 100).toLocaleString(
+                                    "pt-BR",
+                                    { style: "currency", currency: "BRL" },
+                                  )}
                                 </Text>
                                 <Text
                                   style={[
@@ -1300,12 +863,10 @@ export default function Import() {
                                   ]}
                                 >
                                   {t("return.generated_expense_month")}:{" "}
-                                  {(
-                                    dadosMes.totalSaidasMes / 100
-                                  ).toLocaleString("pt-BR", {
-                                    style: "currency",
-                                    currency: "BRL",
-                                  })}
+                                  {(dadosMes.totalSaidasMes / 100).toLocaleString(
+                                    "pt-BR",
+                                    { style: "currency", currency: "BRL" },
+                                  )}
                                 </Text>
                                 <Text
                                   style={[
@@ -1332,9 +893,7 @@ export default function Import() {
                                 />
 
                                 {Object.entries(dadosMes.categorias)
-                                  .sort(([catA], [catB]) =>
-                                    catA.localeCompare(catB),
-                                  )
+                                  .sort(([catA], [catB]) => catA.localeCompare(catB))
                                   .map(([categoria, dadosCategoria]) => (
                                     <View
                                       key={`${caixa}-${mesAnoChave}-${categoria}`}
@@ -1377,8 +936,7 @@ export default function Import() {
                                       >
                                         {t("return.generated_expense")}:{" "}
                                         {(
-                                          dadosCategoria.totalSaidasCategoria /
-                                          100
+                                          dadosCategoria.totalSaidasCategoria / 100
                                         ).toLocaleString("pt-BR", {
                                           style: "currency",
                                           currency: "BRL",
@@ -1423,10 +981,10 @@ export default function Import() {
           </>
         )}
       </View>
-      <View style={[styles.bottomSpacer, { backgroundColor: 'orange' }]} />
+
       {__DEV__ && (
         <ButtonTT
-          buttonStyle={{ marginVertical: 5 }}
+          buttonStyle={{ marginVertical: 5, marginBottom: "11%" }}
           displayButton={true}
           title={t("button.import_test")}
           onLongPress={importarDadosTeste}
@@ -1434,13 +992,6 @@ export default function Import() {
           color={colors.info}
         />
       )}
-      <ButtonTT
-        buttonStyle={{ marginVertical: 5, marginBottom: '11%' }}
-        title={t("button.clear_database")}
-        onLongPress={limparBancoDados}
-        disabled={importando}
-        color={colors.danger}
-      />
     </ScrollView>
   );
 }
@@ -1450,27 +1001,8 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 20,
   },
-  title: {
-    fontSize: 24,
-    fontWeight: "bold",
-    marginBottom: 10,
-  },
-  subtitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    marginVertical: 10,
-  },
-  separator: {
-    height: 1,
-    marginVertical: 20,
-  },
-  buttonContainer: {
-    flexDirection: "row",
-    justifyContent: "center",
-    marginBottom: 20,
-  },
-  spacer: {
-    width: 10,
+  header: {
+    flex: 1,
   },
   dateFilterContainer: {
     marginTop: 10,
@@ -1568,11 +1100,5 @@ const styles = StyleSheet.create({
     height: 1,
     marginTop: 15,
     marginBottom: 5,
-  },
-  bottomSpacer: {
-    height: 0,
-  },
-  header: {
-    flex: 1,
   },
 });

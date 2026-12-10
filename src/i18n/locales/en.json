@@ -11,7 +11,7 @@
     "completed": "Completed",
     "plan_to_watch": "Plan to Watch"
   },
-   "search": {
+  "search": {
     "watch": "Watch"
   },
   "release": {
@@ -188,7 +188,7 @@
     "action": "Action",
     "date": "Date"
   },
-"input_market": {
+  "input_market": {
     "history": "History",
     "product": "Product",
     "total": "Total",
@@ -216,7 +216,7 @@
     "import": "Products"
   },
   "placeholder": {
-    "search_or_add_market": "Search or Add", 
+    "search_or_add_market": "Search or Add",
     "search_animes": "Search for animes...",
     "search_transactions": "Search for transactions...",
     "search_products": "Search for products...",
@@ -311,5 +311,77 @@
     "realized_workload": "Realized workload",
     "remaining_workload": "Remaining workload",
     "completed_tasks": "Completed tasks"
+  },
+  "backup": {
+    "footer_button": "Backup / Data",
+    "modal_title": "Data & Backup Manager",
+    "import_title": "Import Data",
+    "export_title": "Export Data",
+    "clear_title": "Clear Database",
+    "processing": "Processing...",
+    "confirm_clear_title": "Confirm Clear",
+    "confirm_clear_msg": "Are you sure you want to permanently delete data from \"{{target}}\"?",
+    "erase": "Erase",
+    "clear_target_subtitle": "Delete data from this module",
+    "unexpected_error": "An unexpected error occurred.",
+    "targets": {
+      "global": "Global (All)",
+      "global_sub": "All sub-apps together (JSON)",
+      "animes": "Animes",
+      "animes_sub": "animes.txt",
+      "finance": "Finance",
+      "finance_sub": "finance.txt",
+      "todo": "To-Do (Tasks)",
+      "todo_sub": "todo.txt",
+      "market_products": "Market (Products)",
+      "market_products_sub": "market_products.txt",
+      "market_list": "Market (List)",
+      "market_list_sub": "market_list.txt"
+    },
+    "service": {
+      "share_unavailable": "File sharing is not available on this platform.",
+      "save_backup_dialog": "Save Backup",
+      "export_global_dialog": "Export Global Backup (JSON)",
+      "save_animes_dialog": "Save Animes",
+      "save_finance_dialog": "Save Finance",
+      "save_todo_dialog": "Save Tasks",
+      "save_products_dialog": "Save Products",
+      "save_market_list_dialog": "Save Shopping List",
+      "export_done_title": "Export Completed",
+      "export_global_done": "Global JSON backup generated successfully.",
+      "animes_exported": "Animes exported to TXT.",
+      "finance_exported": "Finance exported to TXT.",
+      "todo_exported": "Tasks exported to TXT.",
+      "products_exported": "Products exported to TXT.",
+      "market_list_exported": "Shopping list exported to TXT.",
+      "no_products_export": "No products registered to export.",
+      "no_history_export": "No purchase history to export.",
+      "empty_file": "The selected file is empty.",
+      "invalid_json_structure": "Invalid JSON structure.",
+      "global_import_done_title": "Global Import Completed",
+      "global_import_summary": "Animes: {{animes}}\nFinance: {{finance}}\nTasks: {{todo}}\nProducts: {{products}}\nMarket History: {{history}}",
+      "expected_header": "Expected header: {{header}}",
+      "missing_required_fields": "Missing required fields",
+      "invalid_action": "Invalid action",
+      "invalid_numbers": "Invalid numbers",
+      "empty_title": "Empty title",
+      "imported_failed_summary": "Imported: {{imported}}\nFailed: {{errors}}",
+      "no_valid_products": "No valid products found.",
+      "products_processed": "{{count}} products processed.",
+      "invalid_shopping_list_format": "Invalid shopping list format.",
+      "market_list_summary": "Imported items: {{imported}}",
+      "market_list_skipped": "\nSkipped: {{skipped}}",
+      "db_cleared_title": "Database Cleared",
+      "all_data_cleared": "All application data has been erased.",
+      "animes_cleared": "Animes database cleared.",
+      "animes_clear_error": "Could not clear Animes database.",
+      "finance_cleared": "Finance database cleared.",
+      "finance_clear_error": "Could not clear Finance database.",
+      "todo_cleared": "Tasks database cleared.",
+      "todo_clear_error": "Could not clear Tasks database.",
+      "products_cleared": "Suggested products list cleared.",
+      "history_cleared": "Purchase history cleared.",
+      "invalid_target": "Invalid target."
+    }
   }
 }

@@ -270,6 +270,41 @@ export default function App() {
     return map;
   }, [history]);
 
+  // Último valor registrado por produto dentro de um local específico ("produto|local")
+  const lastValueByProductAndMarket = useMemo(() => {
+    const latestByKey = new Map<string, { time: number; unitValue: number }>();
+
+    history.forEach((item, idx) => {
+      const productKey = (item.product || "").trim().toLowerCase();
+      const marketKey = (item.market || "").trim().toLowerCase();
+      if (
+        !productKey ||
+        !marketKey ||
+        typeof item.unitValue !== "number" ||
+        item.unitValue <= 0
+      ) {
+        return;
+      }
+
+      const compositeKey = `${productKey}|${marketKey}`;
+      const itemTime = parseBRDate(item.date).getTime();
+      const current = latestByKey.get(compositeKey);
+
+      if (!current || itemTime >= current.time || idx === history.length - 1) {
+        latestByKey.set(compositeKey, {
+          time: itemTime,
+          unitValue: item.unitValue,
+        });
+      }
+    });
+
+    const result = new Map<string, number>();
+    latestByKey.forEach((val, key) => {
+      result.set(key, val.unitValue);
+    });
+    return result;
+  }, [history]);
+
   // Busca as estatísticas do produto digitado (match exato ou parcial)
   const selectedProductStats = useMemo(() => {
     const term = productInput.trim().toLowerCase();
@@ -555,7 +590,7 @@ export default function App() {
         selectedProductStats.stats.lastPurchase),
   );
 
-const formatRecordDetails = (record: PriceRecordInfo | null): string => {
+  const formatRecordDetails = (record: PriceRecordInfo | null): string => {
     if (!record) return t("input_market.no_record");
     const meta = [record.market, record.date].filter(Boolean).join(" • ");
     return meta
@@ -729,44 +764,57 @@ const formatRecordDetails = (record: PriceRecordInfo | null): string => {
               },
             ]}
           >
-            {filteredProducts.map((item, idx) => (
-              <View
-                key={`${item}-${idx}`}
-                style={[
-                  styles.suggestionRow,
-                  { borderBottomColor: colors.border },
-                ]}
-              >
-                <Pressable
-                  style={styles.suggestionSelectArea}
-                  onPress={() => handleSelectExistingProduct(item)}
-                >
-                  <Text
-                    style={[
-                      styles.suggestionText,
-                      { color: colors.text_primary },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {item}
-                  </Text>
-                </Pressable>
+            {filteredProducts.map((item, idx) => {
+              const productKey = item.trim().toLowerCase();
+              const marketKey = market.trim().toLowerCase();
+              const lastMarketValue = marketKey
+                ? lastValueByProductAndMarket.get(`${productKey}|${marketKey}`)
+                : undefined;
 
-                <Pressable
-                  style={styles.suggestionDeleteBtn}
-                  onLongPress={() => handleDeleteProduct(item)}
+              const displayLabel =
+                typeof lastMarketValue === "number"
+                  ? `${item} (${formatBRL(lastMarketValue)})`
+                  : item;
+
+              return (
+                <View
+                  key={`${item}-${idx}`}
+                  style={[
+                    styles.suggestionRow,
+                    { borderBottomColor: colors.border },
+                  ]}
                 >
-                  <Text
-                    style={[
-                      styles.deleteMarketButtonText,
-                      { color: colors.danger || "#FF3B30" },
-                    ]}
+                  <Pressable
+                    style={styles.suggestionSelectArea}
+                    onPress={() => handleSelectExistingProduct(item)}
                   >
-                    X
-                  </Text>
-                </Pressable>
-              </View>
-            ))}
+                    <Text
+                      style={[
+                        styles.suggestionText,
+                        { color: colors.text_primary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {displayLabel}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    style={styles.suggestionDeleteBtn}
+                    onLongPress={() => handleDeleteProduct(item)}
+                  >
+                    <Text
+                      style={[
+                        styles.deleteMarketButtonText,
+                        { color: colors.danger || "#FF3B30" },
+                      ]}
+                    >
+                      X
+                    </Text>
+                  </Pressable>
+                </View>
+              );
+            })}
 
             <Pressable
               style={styles.hideSuggestionsBtn}
